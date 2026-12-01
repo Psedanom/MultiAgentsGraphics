@@ -73,34 +73,31 @@ export async function getAgents(
             // Log the agent positions
             //console.log("getAgents positions: ", result.positions)
 
-            // Check if the agents array is empty
-            if (agents.length == 0) {
-                // Create new agents and add them to the agents array
-                for (const agent of result.positions) {
+            for (const agent of result.positions) {
+                const current_agent = agents.find((object3d) => object3d.id == agent.id);
+
+                if (current_agent == undefined) {
+                    // New agent (at the start or spawned later): create its object
                     const newAgent = scene.duplicateObject(name + agent.id, name, randomColor());
                     newAgent.id = agent.id;
                     newAgent.setPosition(agent.x, agent.y, agent.z);
                     // Store the initial position
                     newAgent['oldPosArray'] = newAgent.posArray;
                     agents.push(newAgent);
+                } else {
+                    // Existing agent: update its position
+                    current_agent.oldPosArray = current_agent.posArray;
+                    current_agent.setPosition(agent.x, agent.y, agent.z);
                 }
-                // Log the agents array
-                //console.log("Agents:", agents);
+            }
 
-            } else {
-                // Update the positions of existing agents
-                for (const agent of result.positions) {
-                    const current_agent = agents.find((object3d) => object3d.id == agent.id);
-
-                    // Check if the agent exists in the agents array
-                    if(current_agent != undefined){
-                        // Update the agent's position
-                        current_agent.oldPosArray = current_agent.posArray;
-                        current_agent.setPosition(agent.x, agent.y, agent.z);
-                    }
-
-                    //console.log("OLD: ", current_agent.oldPosArray,
-                    //            " NEW: ", current_agent.posArray);
+            // Remove the agents that the server no longer sends,
+            // they arrived to their destination. Goes backwards so that
+            // removing one does not change the position of the next ones.
+            for (let i = agents.length - 1; i >= 0; i--) {
+                const stillExists = result.positions.some((p: any) => p.id == agents[i].id);
+                if (!stillExists) {
+                    agents.splice(i, 1);
                 }
             }
         }
