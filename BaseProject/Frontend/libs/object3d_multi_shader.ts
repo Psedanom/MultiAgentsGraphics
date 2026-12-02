@@ -114,6 +114,8 @@ export class Object3DProgram {
         const copy = Object.create(Object3DProgram.prototype) as Object3DProgram;
         (copy as { template: GeometryTemplate }).template = this.template;
         copy.color = color;
+        copy.texture = this.texture;
+        copy.shininess = this.shininess;
         copy.transforms = cloneTransforms(this.transforms);
         return copy;
     }
