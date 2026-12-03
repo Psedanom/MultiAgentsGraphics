@@ -177,6 +177,34 @@ def getTrafficLights():
             return jsonify({"message": "Error with the traffic lights"}), 500
 
 
+# Recibe el intento y lo regresa
+@app.route("/api/validate_attempt", methods=["POST"])
+@cross_origin()
+def validateAttempt():
+    data = request.get_json(silent=True) or {}
+    return jsonify({"message": "Attempt received", "attempt": data})
+
+
+# Datos del intento actual
+@app.route("/api/attempt_data", methods=["GET"])
+@cross_origin()
+def attemptData():
+    if cityModel is None:
+        return jsonify({"message": "Model not initialized"}), 400
+    return jsonify(cityModel.get_attempt_data())
+
+
+# Heatmap en csv y png
+@app.route("/api/heatmap", methods=["GET"])
+@cross_origin()
+def heatmap():
+    if cityModel is None:
+        return jsonify({"message": "Model not initialized"}), 400
+    cityModel.save_heatmap_csv("heatmap.csv")
+    cityModel.save_heatmap_png("heatmap.png")
+    return jsonify({"message": "Heatmap saved"})
+
+
 # This route will be used to update the model
 @app.route("/update", methods=["GET"])
 @cross_origin()

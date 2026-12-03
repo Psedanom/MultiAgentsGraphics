@@ -27,7 +27,7 @@ import { ObjLoader } from '../libs/obj_loader.ts';
 // Functions and arrays for the communication with the API
 import { agents, obstacles, initAgentsModel,
          update, getAgents, getObstacles, getRoads, roads,
-         getTrafficLights, trafficLightStates } from '../libs/api_connection.js';
+         getTrafficLights, trafficLightStates, saveHeatmap } from '../libs/api_connection.js';
 
 // Define the shader code, using GLSL 3.00
 import vsColorGLSL from '../assets/shaders/vs_color.glsl?raw';
@@ -902,6 +902,8 @@ async function main(): Promise<number> {
     }
 
     const scene = new APIConnectionScene(gl);
+
+    document.getElementById('heatmapBtn')!.addEventListener('click', saveHeatmap);
 
     // Initialize the agents model
     await initAgentsModel();

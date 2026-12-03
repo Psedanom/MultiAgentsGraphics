@@ -1,3 +1,8 @@
+import csv
+import numpy
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 from mesa import Model
 from mesa.discrete_space import OrthogonalMooreGrid
 from .agent import *
@@ -24,6 +29,13 @@ class CityModel(Model):
         self.traffic_lights = []
         self.destinations = []
         self.road_cells = []
+
+        # Datos del intento
+        self.year = 2025
+        self.classroom = 0
+        self.team_name = "Equipo"
+        self.total_spawned = 0
+        self.total_arrived = 0
 
         # Load the map file. The map file is a text file where each character represents an agent.
         with open("city_files/2025_base.txt") as baseFile:
@@ -61,6 +73,9 @@ class CityModel(Model):
                         agent = Destination(self, cell)
                         self.destinations.append(agent)
 
+        # Pasos de carros por celda
+        self.heatmap = numpy.zeros((self.width, self.height), dtype=int)
+
         self.spawn_points = self.find_corner_spawns()
 
         # The first cars start at the beginning of the simulation
@@ -90,6 +105,7 @@ class CityModel(Model):
             if any(isinstance(a, Car) for a in cell.agents):
                 continue
             car = Car(self, cell)
+            self.total_spawned += 1
             self.assign_destination(car)
 
     # Gives the car a random destination. If A* cannot find a path to it, it
@@ -105,9 +121,51 @@ class CityModel(Model):
 
         print(f"Car {car.unique_id} has no destination that it can reach")
 
+    def current_cars(self):
+        return sum(1 for a in self.agents if isinstance(a, Car))
+
+    # Datos para validate_attempt
+    def get_attempt_data(self):
+        return {
+            "year": self.year,
+            "classroom": self.classroom,
+            "name": self.team_name,
+            "current_cars": self.current_cars(),
+            "total_arrived": self.total_arrived,
+            "total_spawned": self.total_spawned,
+        }
+
+    # Heatmap a csv
+    def save_heatmap_csv(self, path="heatmap.csv"):
+        with open(path, "w", newline="") as f:
+            writer = csv.writer(f)
+            writer.writerow(["index", "x", "y", "count"])
+            for x in range(self.width):
+                for y in range(self.height):
+                    index = int(numpy.ravel_multi_index([x, y], self.heatmap.shape))
+                    writer.writerow([index, x, y, int(self.heatmap[x, y])])
+        return path
+
+    # Heatmap a png
+    def save_heatmap_png(self, path="heatmap.png"):
+        plt.figure()
+        plt.imshow(self.heatmap.T, cmap="viridis", interpolation="nearest", origin="lower")
+        plt.colorbar(label="Pasos de carros")
+        plt.title("Heatmap de la ciudad")
+        plt.xlabel("x")
+        plt.ylabel("y")
+        plt.savefig(path)
+        plt.close()
+        return path
+
     def step(self):
         """Advance the model by one step."""
         self.agents.shuffle_do("step")
+
+        for a in self.agents:
+            if isinstance(a, Car):
+                x, y = a.cell.coordinate
+                self.heatmap[x, y] += 1
 
         # Every 10 steps 4 new cars appear
         if self.steps > 0 and self.steps % 10 == 0:

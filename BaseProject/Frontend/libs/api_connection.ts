@@ -217,6 +217,7 @@ export async function update(
             await getAgents(scene, name);
             // Los semaforos tambien cambian en cada paso
             await getTrafficLights();
+            await showStats();
             // Log a message indicating that the agents have been updated
             //console.log("Updated agents");
         }
@@ -225,4 +226,19 @@ export async function update(
         // Log any errors that occur during the request
         console.log(error);
     }
+}
+
+
+// Pide al backend guardar el heatmap
+export async function saveHeatmap() {
+    await fetch(agent_server_uri + "api/heatmap");
+}
+
+
+// Muestra los contadores del intento
+async function showStats() {
+    const response = await fetch(agent_server_uri + "api/attempt_data");
+    const d = await response.json();
+    document.getElementById("stats")!.textContent =
+        `Carros: ${d.current_cars} | Llegaron: ${d.total_arrived} | Generados: ${d.total_spawned}`;
 }
