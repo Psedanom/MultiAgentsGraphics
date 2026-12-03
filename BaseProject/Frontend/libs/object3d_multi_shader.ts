@@ -1,6 +1,6 @@
 /*
  * Classes to describe an object in a WebGL scene.
- * Following a structure proposed by Claude.
+     * Following a structure proposed by Claude.
  *
  * Gilberto Echeverría
  * 2026-07-15

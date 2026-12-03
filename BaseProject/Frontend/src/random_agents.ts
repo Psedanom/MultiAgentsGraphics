@@ -35,7 +35,7 @@ import fsColorGLSL from '../assets/shaders/fs_color.glsl?raw';
 import vsTextureGLSL from '../assets/shaders/vs_color_texture.glsl?raw';
 import fsBakedGLSL from '../assets/shaders/fs_baked.glsl?raw';
 
-// Low poly Minecraft towers. Each one is an OBJ plus its own baked PNG.
+// Objetos de minecraft Ayuda de Claude para poder cargar edificios
 import twr1Obj from '../assets/models/MC_CyPk_TWR_1.obj?raw';
 import twr2Obj from '../assets/models/MC_CyPk_TWR_2.obj?raw';
 import twr3Obj from '../assets/models/MC_CyPk_TWR_3.obj?raw';
@@ -53,6 +53,11 @@ import twr5Png from '../assets/textures/MC_CyPk_TWR_5.png';
 import twr6Png from '../assets/textures/MC_CyPk_TWR_6.png';
 import twr7Png from '../assets/textures/MC_CyPk_TWR_7.png';
 
+// Minecart
+import minecartObj from '../assets/models/minecart.obj?raw';
+import minecartPng from '../assets/textures/minecart.png';
+
+// Tipos de torres
 const TOWERS = [
     { name: 'cyberpunk', obj: towerObj, png: towerPng },
     { name: 'tower1', obj: twr1Obj, png: twr1Png },
@@ -64,12 +69,16 @@ const TOWERS = [
     { name: 'tower7', obj: twr7Obj, png: twr7Png },
 ];
 
-// Biggest block of obstacle cells that will hold a single tower
+// Tamaño maximo de una torre en celdas
 const MAX_TOWER_CELLS = 4;
-// Y coordinate of the ground: the bottom face of the obstacle cubes
+
+// Escalado del minecart
+const CART_SCALE = 0.7;
+
+
 const GROUND_Y = 0.5;
 
-// A tower placed in the city, with the name of the model it uses
+// Modelo para cada edificio
 interface Building {
     model: string;
     object: Object3DProgram;
@@ -92,15 +101,16 @@ class APIConnectionScene extends Scene {
     camera: Camera3D;
     object: Object3DProgram;
     elapsed: number = 0;
-    // Towers drawn in place of the obstacle cubes
     buildings: Building[] = [];
-    // Size (x, y, z) of each tower model, to fit it to its lot
+    // Direccion de cada minecart
+    headings = new Map<string, number>();
+    // Tamano de cada modelo de edificio, para escalarlo
     modelSize = new Map<string, [number, number, number]>();
 
     constructor(gl: WebGL2RenderingContext) {
         super(gl, {
             color: {vs: vsColorGLSL, fs: fsColorGLSL},
-            tower: {vs: vsTextureGLSL, fs: fsBakedGLSL},
+            textured: {vs: vsTextureGLSL, fs: fsBakedGLSL}, // Claude ayudo a meter la parte de las texturas Baked
         });
 
         // Configure the camera for this scene
@@ -111,56 +121,61 @@ class APIConnectionScene extends Scene {
             0.7,             // Elevation
             [0, 0, 10],
             [14, 0, 14]);
-        // Look at the center of the 28x28 city from above
+       
         this.camera.panOffset = [0, 0, 0];
-        // Make the camera respond to keyboard events
+        
         this.camera.setupControls();
 
         // Create a base cube object to be replicated in the scene
         this.object = this.addObject('cube', 'color', cubeFaceColors(0.5), randomColor());
 
         this.loadTowers();
+        this.loadModel('minecart', minecartObj, minecartPng);
     }
 
-    // Load every tower model and its baked texture. They are loaded once,
-    // and every building in the city shares the same geometry.
+    // Cargar cada modelo de torre para poder duplicarlo
     loadTowers(): void {
-        const { gl } = this;
         for (const tower of TOWERS) {
-            const arrays = new ObjLoader().loadObj(tower.obj);
-            const object = this.addObject(tower.name, 'tower', arrays as unknown as twgl.Arrays, [1, 1, 1, 1]);
-            object.texture = twgl.createTexture(gl, {
-                min: gl.NEAREST,
-                mag: gl.NEAREST,
-                flipY: true,
-                src: tower.png,
-            });
-
-            // Bounding box of the model (x and z are centered, y starts at 0)
-            const pos = arrays.a_position.data;
-            const max = [-Infinity, -Infinity, -Infinity];
-            const min = [Infinity, Infinity, Infinity];
-            for (let i = 0; i < pos.length; i++) {
-                max[i % 3] = Math.max(max[i % 3], pos[i]);
-                min[i % 3] = Math.min(min[i % 3], pos[i]);
-            }
-            this.modelSize.set(tower.name,
-                [max[0] - min[0], max[1] - min[1], max[2] - min[2]]);
+            this.loadModel(tower.name, tower.obj, tower.png);
         }
     }
 
-    // Replace the obstacle cells (one cube each) with towers. Neighbouring
-    // cells are grouped into rectangular lots of at most MAX_TOWER_CELLS per
-    // side, and one tower is fitted into each lot.
+    
+    loadModel(name: string, obj: string, png: string): void {
+        const { gl } = this;
+        const arrays = new ObjLoader().loadObj(obj);
+        const object = this.addObject(name, 'textured', arrays as unknown as twgl.Arrays, [1, 1, 1, 1]);
+        object.texture = twgl.createTexture(gl, {
+            min: gl.NEAREST,
+            mag: gl.NEAREST,
+            flipY: true,
+            src: png,
+        });
+
+        
+        const pos = arrays.a_position.data;
+        const max = [-Infinity, -Infinity, -Infinity];
+        const min = [Infinity, Infinity, Infinity];
+        for (let i = 0; i < pos.length; i++) {
+            max[i % 3] = Math.max(max[i % 3], pos[i]);
+            min[i % 3] = Math.min(min[i % 3], pos[i]);
+        }
+        this.modelSize.set(name, [max[0] - min[0], max[1] - min[1], max[2] - min[2]]);
+    }
+
+   
+
+    // Pone los edificios en su lugar con el maximo tamaño de celdas.
+    // Ayuda de claude para poder tener edificios escalables a numero de celdas irregulares
     buildCity(): void {
         this.buildings = [];
-        const cells = new Map<string, boolean>();   // key -> already used
+        const cells = new Map<string, boolean>();   
         for (const o of obstacles) {
             cells.set(`${o.transforms.t.x},${o.transforms.t.z}`, false);
         }
         const free = (x: number, z: number) => cells.get(`${x},${z}`) === false;
 
-        // Visit the cells in a fixed order, so the city looks the same every time
+       
         const sorted = [...obstacles].sort((a, b) =>
             a.transforms.t.z - b.transforms.t.z || a.transforms.t.x - b.transforms.t.x);
 
@@ -169,7 +184,7 @@ class APIConnectionScene extends Scene {
             const z0 = o.transforms.t.z;
             if (!free(x0, z0)) continue;
 
-            // Grow the lot to the right, then downwards while the whole row is free
+            
             let w = 1;
             while (w < MAX_TOWER_CELLS && free(x0 + w, z0)) w++;
             let d = 1;
@@ -187,18 +202,19 @@ class APIConnectionScene extends Scene {
         }
     }
 
-    // Put a tower in the lot centered at (cx, cz), with size w x d cells
+    // Pone un edificio en el centro de la celda dependiendo del tamaño de las celdas
     placeTower(cx: number, cz: number, w: number, d: number): void {
         // Choose a model from the position, so it is always the same one
-        const index = Math.abs(Math.round(cx * 7 + cz * 13)) % TOWERS.length;
+        const index = Math.abs(Math.round(cx * 7 + cz * 13)) % TOWERS.length; // Ayuda a que el edificio sea el mismo dependiendo de la celda en la que esta
         const model = TOWERS[index].name;
         const [sx, , sz] = this.modelSize.get(model)!;
 
-        // Turn the tower a quarter, if that makes its long side match the lot
+        // Ayuda de claude
+        // revisa si el edificio tiene que girar
         const turn = sx !== sz && w !== d && (sx > sz) !== (w > d);
         const [fx, fz] = turn ? [sz, sx] : [sx, sz];
 
-        // Same scale in all axes, so that the blocks are not stretched
+        // Escala el modelo para mantener la proporcion.
         const scale = Math.min(w / fx, d / fz) * 0.95;
 
         const object = this.duplicateObject(`building${this.buildings.length}`, model);
@@ -282,7 +298,7 @@ class APIConnectionScene extends Scene {
         // Update the scene after the elapsed duration
         if (this.elapsed >= this.settings.updateDelay) {
             this.elapsed = 0;
-            await update(this, 'cube');
+            await update(this, 'minecart');
         } else {
             this.elapsed += deltaTime;
         }
@@ -290,6 +306,7 @@ class APIConnectionScene extends Scene {
         return 0;
     }
 
+    // Ahora renderiza los edificios en la escena en lugar de cuadrados
     renderObstacles(
         viewProjectionMatrix: Mat4,
         _deltaTime: number
@@ -299,7 +316,30 @@ class APIConnectionScene extends Scene {
         }
     }
 
-    // Draw one tower using the texture of its model
+   // Dibuja un minecart en la escena dependiendo de su direccion y posicion
+    prepareCart(object: Object3DProgram, viewProjectionMatrix: Mat4): void {
+        const pos = object.posArray;
+        const old = object.oldPosArray as unknown as Vec3;
+        const dx = pos[0] - old[0]; 
+        const dz = pos[2] - old[2];
+        // unicamente cambia de direccion si se mueve, si no mantiene su direccion.
+        if (dx !== 0 || dz !== 0) {
+            this.headings.set(object.id, Math.atan2(-dz, dx));
+        }
+        const heading = this.headings.get(object.id) ?? 0;
+
+        let transforms: Mat4 = M4.identity();
+        transforms = M4.multiply(M4.scale(V3.create(CART_SCALE, CART_SCALE, CART_SCALE)), transforms);
+        transforms = M4.multiply(M4.rotationY(heading), transforms);
+        transforms = M4.multiply(M4.translation(V3.create(pos[0], GROUND_Y, pos[2])), transforms);
+
+        this.drawObject('minecart', {
+            u_worldViewProjection: M4.multiply(viewProjectionMatrix, transforms),
+            u_texture: this.getObject('minecart').texture,
+        });
+    }
+
+    // Se dibuja un edificio en la escena dependiendo de su posicion y tamaño
     prepareBuilding(building: Building, viewProjectionMatrix: Mat4): void {
         const object = building.object;
         let transforms: Mat4 = M4.identity();
@@ -318,7 +358,7 @@ class APIConnectionScene extends Scene {
         deltaTime: number
     ): void {
         for (const object of agents) {
-                this.prepareObject(object, viewProjectionMatrix);
+            this.prepareCart(object, viewProjectionMatrix);
         }
 
     }
@@ -353,9 +393,10 @@ async function main(): Promise<number> {
     await initAgentsModel();
 
     // Get the agents and obstacles
-    await getAgents(scene, 'cube');
+    await getAgents(scene, 'minecart');
     await getObstacles(scene, 'cube');
-    // Turn the obstacle cells into towers
+    
+    // Crea la ciudad basada en los obstaculos y sus celdas
     scene.buildCity();
 
     scene.setupUI();
