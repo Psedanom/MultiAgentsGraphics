@@ -13,7 +13,7 @@ class CityModel(Model):
         seed: Random seed for the model
     """
 
-    def __init__(self, N, seed=42):
+    def __init__(self, N=1, seed=42):
 
         super().__init__(seed=seed)
 
@@ -23,6 +23,7 @@ class CityModel(Model):
         self.num_agents = N
         self.traffic_lights = []
         self.destinations = []
+        self.road_cells = []
 
         # Load the map file. The map file is a text file where each character represents an agent.
         with open("city_files/2025_base.txt") as baseFile:
@@ -42,6 +43,7 @@ class CityModel(Model):
 
                     if col in ["v", "^", ">", "<"]:
                         agent = Road(self, cell, dataDictionary[col])
+                        self.road_cells.append((c, self.height - r - 1))
 
                     elif col in ["S", "s"]:
                         agent = Traffic_Light(
@@ -59,18 +61,36 @@ class CityModel(Model):
                         agent = Destination(self, cell)
                         self.destinations.append(agent)
 
-        
+        self.spawn_points = self.find_corner_spawns()
 
         # The first cars start at the beginning of the simulation
-        for i in range(self.num_agents):
-            self.spawn_car()
+        self.spawn_cars()
 
         self.running = True
 
-    # Creates a car at (1, 1) with a random destination
-    def spawn_car(self):
-        car = Car(self, self.grid[(1, 1)])
-        self.assign_destination(car)
+    def find_corner_spawns(self):
+        corners = [
+            (0, 0),
+            (self.width - 1, 0),
+            (0, self.height - 1),
+            (self.width - 1, self.height - 1),
+        ]
+        spawns = []
+        for cx, cy in corners:
+            nearest = min(
+                self.road_cells,
+                key=lambda p: abs(p[0] - cx) + abs(p[1] - cy),
+            )
+            spawns.append(nearest)
+        return spawns
+
+    def spawn_cars(self):
+        for pos in self.spawn_points:
+            cell = self.grid[pos]
+            if any(isinstance(a, Car) for a in cell.agents):
+                continue
+            car = Car(self, cell)
+            self.assign_destination(car)
 
     # Gives the car a random destination. If A* cannot find a path to it, it
     # tries with another one.
@@ -85,11 +105,10 @@ class CityModel(Model):
 
         print(f"Car {car.unique_id} has no destination that it can reach")
 
-
     def step(self):
         """Advance the model by one step."""
         self.agents.shuffle_do("step")
 
-        # Every 10 steps a new car appears
-        if self.steps % 3 == 0:
-            self.spawn_car()
+        # Every 10 steps 4 new cars appear
+        if self.steps > 0 and self.steps % 10 == 0:
+            self.spawn_cars()

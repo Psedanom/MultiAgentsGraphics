@@ -152,6 +152,12 @@ class Car(CellAgent):
             self.remove()
 
     def step(self):
+        if len(self.path) == 0:
+            self.model.assign_destination(self)
+            if len(self.path) == 0:
+                self.remove()
+                return
+
         self.steps_since_plan += 1
         if self.steps_since_plan >= REPLAN_EVERY:
             self.plan()
