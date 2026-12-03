@@ -1,6 +1,6 @@
 /*
  * Classes to describe an object in a WebGL scene.
- * Following a structure proposed by Claude.
+     * Following a structure proposed by Claude.
  *
  * Gilberto Echeverría
  * 2026-07-15
@@ -114,6 +114,8 @@ export class Object3DProgram {
         const copy = Object.create(Object3DProgram.prototype) as Object3DProgram;
         (copy as { template: GeometryTemplate }).template = this.template;
         copy.color = color;
+        copy.texture = this.texture;
+        copy.shininess = this.shininess;
         copy.transforms = cloneTransforms(this.transforms);
         return copy;
     }

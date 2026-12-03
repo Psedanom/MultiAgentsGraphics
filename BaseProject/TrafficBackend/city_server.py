@@ -122,6 +122,61 @@ def getObstacles():
             return jsonify({"message": "Error with obstacle positions"}), 500
 
 
+# Esta ruta sirve para obtener las calles de la ciudad y poder dibujarlas.
+# Cada elemento tiene la celda (x, z) y la direccion de la calle en ella
+# ("Up", "Down", "Left" o "Right"). Los semaforos no tienen direccion
+# (None), y el frontend decide hacia donde los gira.
+@app.route("/getRoads", methods=["GET"])
+@cross_origin()
+def getRoads():
+    global cityModel
+
+    if request.method == "GET":
+        try:
+            roads = [
+                {
+                    "x": a.cell.coordinate[0],
+                    "y": 1,
+                    "z": a.cell.coordinate[1],
+                    "direction": a.direction,
+                    "isTrafficLight": isinstance(a, Traffic_Light),
+                }
+                for a in cityModel.agents
+                if isinstance(a, (Road, Traffic_Light))
+            ]
+            return jsonify({"positions": roads})
+        except Exception as e:
+            print(e)
+            return jsonify({"message": "Error with the road positions"}), 500
+
+
+# Esta ruta sirve para obtener el estado de los semaforos.
+# state es True cuando el semaforo esta en verde (los carros pasan) y False
+# cuando esta en rojo (los carros se detienen). La celda (x, z) identifica a cada semaforo.
+@app.route("/getTrafficLights", methods=["GET"])
+@cross_origin()
+def getTrafficLights():
+    global cityModel
+
+    if request.method == "GET":
+        try:
+            lights = [
+                {
+                    "id": str(a.unique_id),
+                    "x": a.cell.coordinate[0],
+                    "y": 1,
+                    "z": a.cell.coordinate[1],
+                    "state": bool(a.state),
+                }
+                for a in cityModel.agents
+                if isinstance(a, Traffic_Light)
+            ]
+            return jsonify({"positions": lights})
+        except Exception as e:
+            print(e)
+            return jsonify({"message": "Error with the traffic lights"}), 500
+
+
 # This route will be used to update the model
 @app.route("/update", methods=["GET"])
 @cross_origin()
