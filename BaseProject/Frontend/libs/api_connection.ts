@@ -19,6 +19,18 @@ const agent_server_uri = "http://localhost:8585/";
 export const agents: Object3DProgram[] = [];
 export const obstacles: Object3DProgram[] = [];
 
+// Una celda de calle, con la direccion del trafico (null en los semaforos)
+export interface RoadCell {
+    x: number;
+    z: number;
+    direction: string | null;
+    isTrafficLight: boolean;
+}
+export const roads: RoadCell[] = [];
+
+// Estado de cada semaforo, por su celda ("x,z"): true es verde, false es rojo
+export const trafficLightStates = new Map<string, boolean>();
+
 // Define the data object to send to the server
 const initData = {
     NAgents: 20,
@@ -142,6 +154,53 @@ export async function getObstacles(
 }
 
 /*
+ * Obtiene del servidor las celdas que son calle (o semaforo).
+ * Solo se guardan, la escena decide como dibujarlas.
+ */
+export async function getRoads() {
+    try {
+        let response = await fetch(agent_server_uri + "getRoads");
+
+        if (response.ok) {
+            let result = await response.json();
+
+            roads.length = 0;
+            for (const road of result.positions) {
+                roads.push({
+                    x: road.x,
+                    z: road.z,
+                    direction: road.direction,
+                    isTrafficLight: road.isTrafficLight,
+                });
+            }
+        }
+
+    } catch (error) {
+        console.log(error);
+    }
+}
+
+/*
+ * Obtiene del servidor el estado (verde o rojo) de cada semaforo.
+ */
+export async function getTrafficLights() {
+    try {
+        let response = await fetch(agent_server_uri + "getTrafficLights");
+
+        if (response.ok) {
+            let result = await response.json();
+
+            for (const light of result.positions) {
+                trafficLightStates.set(`${light.x},${light.z}`, light.state);
+            }
+        }
+
+    } catch (error) {
+        console.log(error);
+    }
+}
+
+/*
  * Updates the agent positions by sending a request to the agent server.
  */
 export async function update(
@@ -156,6 +215,8 @@ export async function update(
         if (response.ok) {
             // Retrieve the updated agent positions
             await getAgents(scene, name);
+            // Los semaforos tambien cambian en cada paso
+            await getTrafficLights();
             // Log a message indicating that the agents have been updated
             //console.log("Updated agents");
         }

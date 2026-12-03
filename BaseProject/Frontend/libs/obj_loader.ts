@@ -71,8 +71,8 @@ export class ObjLoader {
         // [['2164', '65, '2164'], ['2172', '76', '2172'], ['1725', '77', '1725']]
         let faceVerts: string[][] = parts.slice(1).filter(face => face != '').map(face => face.split('/'));
 
-        // WebGL only draws triangles: split faces with 4 or more vertices (quads)
-        // into a fan of triangles that share the first vertex.
+        // WebGL solo dibuja triangulos: las caras de 4 o mas vertices (quads)
+        // se dividen en un abanico de triangulos que comparten el primer vertice.
         const triangles: string[][] = [];
         for (let i = 1; i < faceVerts.length - 1; i++) {
             triangles.push(faceVerts[0], faceVerts[i], faceVerts[i + 1]);
