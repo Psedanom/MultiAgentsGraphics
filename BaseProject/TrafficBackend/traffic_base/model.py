@@ -8,7 +8,7 @@ from mesa.discrete_space import OrthogonalMooreGrid
 from .agent import *
 import json
 
-
+#Uso de IA para mejorar el spawn de coches el prompt esta en el pdf
 class CityModel(Model):
     """
     Creates a model based on a city map.
@@ -82,7 +82,7 @@ class CityModel(Model):
         self.spawn_cars()
 
         self.running = True
-
+    #Funcion que encuentra los puntos de spawn de los coches en las esquinas del mapa, buscando la celda de carretera más cercana a cada esquina.
     def find_corner_spawns(self):
         corners = [
             (0, 0),
@@ -90,6 +90,8 @@ class CityModel(Model):
             (0, self.height - 1),
             (self.width - 1, self.height - 1),
         ]
+        # Encontrar la celda de carretera más cercana a cada esquina para cuando se spawneen los coches, se spawneen en la celda de carretera más cercana a cada esquina.
+        #Funcion hecha por IA, el prompt esta en el pdf, la IA me dio la idea de usar min y una funcion lambda para encontrar la celda de carretera más cercana a cada esquina.
         spawns = []
         for cx, cy in corners:
             nearest = min(
@@ -98,7 +100,7 @@ class CityModel(Model):
             )
             spawns.append(nearest)
         return spawns
-
+    
     def spawn_cars(self):
         for pos in self.spawn_points:
             cell = self.grid[pos]

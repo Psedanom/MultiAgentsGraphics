@@ -9,18 +9,20 @@ OPPOSITE = {"Up": "Down", "Down": "Up", "Left": "Right", "Right": "Left"}
 CAR_PENALTY = 5
 REPLAN_EVERY = 3
 
-
+#Uso de IA para traducir el codigo de A* en c++ hecho en clase de victor
+#Heuristica de A* es la distancia Manhattan
 def manhattan(x1, y1, x2, y2):
     return abs(x1 - x2) + abs(y1 - y2)
 
 
+#Funcion que regresa la direccion de la celda
 def get_direction(cell):
     for agent in cell.agents:
         if isinstance(agent, Road) or isinstance(agent, Traffic_Light):
             return agent.direction
     return None
 
-
+#Funcion que regresa si la celda tiene un obstaculo
 def has_obstacle(cell):
     for agent in cell.agents:
         if isinstance(agent, Obstacle):
@@ -41,7 +43,7 @@ def has_car(cell):
             return True
     return False
 
-
+#Funcion que checa si el coche puede moverse a la celda target
 def can_move(cell, move_name, target):
     if has_obstacle(target):
         return False
@@ -65,7 +67,7 @@ class Car(CellAgent):
         self.steps_taken = 0
         self.steps_since_plan = 0
         self.path = []
-
+    #Funcion que planea el camino del coche usando A* y la heuristica de distancia Manhattan
     def plan(self):
         if self.destination is None:
             return False
@@ -74,7 +76,7 @@ class Car(CellAgent):
         height = self.model.height
         start_x, start_y = self.cell.coordinate
         goal_x, goal_y = self.destination.cell.coordinate
-
+        #inicializa la matriz de costos, la matriz de anteriores y la matriz de visitados
         cost = [[float("inf")] * height for i in range(width)]
         previous = [[None] * height for i in range(width)]
         visited = [[False] * height for i in range(width)]
@@ -82,7 +84,7 @@ class Car(CellAgent):
 
         pq = []
         heapq.heappush(pq, (manhattan(start_x, start_y, goal_x, goal_y), (start_x, start_y)))
-
+        #mientras haya elementos en la cola de prioridad, se saca el elemento con menor costo y se revisa si es el objetivo, si no lo es, se revisan las celdas adyacentes y se actualizan los costos y los anteriores
         while len(pq) > 0:
             f, position = heapq.heappop(pq)
             x = position[0]
@@ -130,7 +132,7 @@ class Car(CellAgent):
                     heapq.heappush(pq, (new_cost + manhattan(new_x, new_y, goal_x, goal_y), (new_x, new_y)))
 
         return False
-
+    #funcion que checa si el coche puede entrar a la celda target
     def can_enter(self, target):
         on_light = False
         for agent in self.cell.agents:
@@ -168,7 +170,7 @@ class Car(CellAgent):
             if len(self.path) == 0:
                 self.remove()
                 return
-
+        #aqui se checa si el coche debe replanear su camino cada REPLAN_EVERY pasos
         self.steps_since_plan += 1
         if self.steps_since_plan >= REPLAN_EVERY:
             self.plan()
