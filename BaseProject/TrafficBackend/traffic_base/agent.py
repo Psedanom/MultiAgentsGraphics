@@ -28,6 +28,13 @@ def has_obstacle(cell):
     return False
 
 
+def has_destination(cell):
+    for agent in cell.agents:
+        if isinstance(agent, Destination):
+            return True
+    return False
+
+
 def has_car(cell):
     for agent in cell.agents:
         if isinstance(agent, Car):
@@ -106,6 +113,9 @@ class Car(CellAgent):
                     continue
 
                 target = self.model.grid[(new_x, new_y)]
+                # Una casilla Destination es un edificio: solo se entra si es la meta
+                if has_destination(target) and (new_x, new_y) != (goal_x, goal_y):
+                    continue
                 if not can_move(current_cell, MOVE_NAMES[d], target):
                     continue
 
@@ -149,6 +159,7 @@ class Car(CellAgent):
         self.steps_taken += 1
 
         if len(self.path) == 0:
+            self.model.total_arrived += 1
             self.remove()
 
     def step(self):

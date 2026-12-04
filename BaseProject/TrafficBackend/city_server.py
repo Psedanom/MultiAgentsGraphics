@@ -3,6 +3,8 @@
 # Octavio Navarro. 2024
 
 import os
+import json
+import requests
 from flask import Flask, request, jsonify
 from flask_cors import CORS, cross_origin
 from traffic_base.agent import *
@@ -175,6 +177,53 @@ def getTrafficLights():
         except Exception as e:
             print(e)
             return jsonify({"message": "Error with the traffic lights"}), 500
+
+
+# Manda el intento a validate_attempt
+@app.route("/api/send_attempt", methods=["GET"])
+@cross_origin()
+def sendAttempt():
+    if cityModel is None:
+        return jsonify({"message": "Model not initialized"}), 400
+
+    url = "http://10.49.12.56:5000/api/"
+    endpoint = "attempt"
+
+    data = cityModel.get_attempt_data()
+
+    headers = {
+        "Content-Type": "application/json"
+    }
+
+    try:
+        response = requests.post(url + endpoint, data=json.dumps(data), headers=headers, timeout=5)
+    except Exception as e:
+        print(e)
+        return jsonify({"message": "Could not reach validate_attempt"}), 502
+
+    print("Request " + "successful" if response.status_code == 200 else "failed", "Status code:", response.status_code)
+    print("Response:", response.json())
+    return jsonify({"status": response.status_code, "response": response.json()})
+
+
+# Datos del intento actual
+@app.route("/api/attempt_data", methods=["GET"])
+@cross_origin()
+def attemptData():
+    if cityModel is None:
+        return jsonify({"message": "Model not initialized"}), 400
+    return jsonify(cityModel.get_attempt_data())
+
+
+# Heatmap en csv y png
+@app.route("/api/heatmap", methods=["GET"])
+@cross_origin()
+def heatmap():
+    if cityModel is None:
+        return jsonify({"message": "Model not initialized"}), 400
+    cityModel.save_heatmap_csv("heatmap.csv")
+    cityModel.save_heatmap_png("heatmap.png")
+    return jsonify({"message": "Heatmap saved"})
 
 
 # This route will be used to update the model
