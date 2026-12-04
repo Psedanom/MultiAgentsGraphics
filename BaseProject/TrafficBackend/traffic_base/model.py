@@ -31,9 +31,9 @@ class CityModel(Model):
         self.road_cells = []
 
         # Datos del intento
-        self.year = 2025
-        self.classroom = 0
-        self.team_name = "Equipo"
+        self.year = 2026
+        self.classroom = 322
+        self.team_name = "Ciudad Gotica 2"
         self.total_spawned = 0
         self.total_arrived = 0
 

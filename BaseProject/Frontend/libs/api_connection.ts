@@ -218,6 +218,8 @@ export async function update(
             // Los semaforos tambien cambian en cada paso
             await getTrafficLights();
             await showStats();
+            // Manda el intento sin esperar la respuesta
+            fetch(agent_server_uri + "api/send_attempt").catch(console.log);
             // Log a message indicating that the agents have been updated
             //console.log("Updated agents");
         }
